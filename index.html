@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horsepower vs fuel economy · Regression lab</title>
+<meta name="description" content="Interactive regression lab on 398 cars: compare linear, logarithmic and quadratic fits of MPG against horsepower, and watch gradient descent learn. Machine Learning and Data Science assignment by Rama Alaqra, Birzeit University.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23121826'/%3E%3Cpath d='M6 24 C12 10 20 9 27 8' stroke='%23FFB020' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='10' cy='19' r='2' fill='white'/%3E%3Ccircle cx='17' cy='12' r='2' fill='white'/%3E%3Ccircle cx='23' cy='13' r='2' fill='white'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+:root{
+  --bg:#F3F4F1; --card:#fff; --ink:#121826; --soft:#4B5363; --mute:#8A90A0; --line:#E1E3DE;
+  --blue:#1F4FD8; --usa:#D9480F; --asia:#0B7C72; --eur:#5B3FD1;
+  --lin:#1F4FD8; --log:#0B7C72; --quad:#D9480F;
+}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html{scroll-behavior:smooth}
+body{font-family:Barlow,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;font-size:16px}
+a{color:inherit}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{width:min(1180px,100% - 2.5rem);margin-inline:auto}
+.top{background:var(--ink);color:#fff}
+.top .wrap{display:flex;justify-content:space-between;align-items:center;height:58px;gap:1rem}
+.top b{font-family:"Barlow Condensed";font-size:1.25rem;letter-spacing:.01em}
+.top nav{display:flex;gap:1.3rem;font-size:.95rem}
+.top nav a{text-decoration:none;opacity:.75}.top nav a:hover{opacity:1}
+@media(max-width:620px){.top nav a:not(:last-child){display:none}}
+
+h1{font-family:"Barlow Condensed";font-size:clamp(2.2rem,1.4rem + 3.4vw,3.6rem);line-height:1;letter-spacing:-.01em}
+h2{font-family:"Barlow Condensed";font-size:clamp(1.7rem,1.3rem + 1.6vw,2.4rem);line-height:1.05;margin-bottom:.5rem}
+h3{font-size:1.05rem;font-weight:700}
+.lede{color:var(--soft);max-width:62ch;font-size:1.08rem;margin-top:.7rem}
+.hero{padding:2.2rem 0 1rem}
+section.block{padding:clamp(2.8rem,6vw,4.5rem) 0;border-top:1px solid var(--line)}
+
+.lab{display:grid;gap:1.2rem;margin-top:1.6rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.1rem}
+.fig{position:relative;width:100%}
+.fig svg{display:block;width:100%;height:100%}
+.chart{height:clamp(320px,52vw,480px)}
+.toggles{display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:.8rem}
+.tg{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem .9rem;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:600;font-size:.92rem;cursor:pointer;min-height:40px}
+.tg i{width:14px;height:4px;border-radius:2px;display:inline-block}
+.tg[aria-pressed="false"]{color:var(--mute)}
+.tg[aria-pressed="false"] i{opacity:.3}
+.tg:hover{border-color:var(--ink)}
+.legend{display:flex;gap:1rem;flex-wrap:wrap;font-size:.88rem;color:var(--soft);margin-top:.5rem}
+.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:.35rem;background:var(--c)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:.85rem;padding:.45rem .65rem;border-radius:8px;white-space:nowrap;transform:translate(-50%,-115%);opacity:0;transition:opacity .1s}
+.tip b{display:block}
+
+.side{display:grid;gap:1rem;align-content:start}
+.predict .hp{font-family:"Barlow Condensed";font-size:2.6rem;line-height:1}
+.predict .hp small{font-size:1rem;color:var(--soft);font-family:Barlow;font-weight:500}
+input[type=range]{width:100%;accent-color:var(--ink);height:32px}
+.preds{display:grid;gap:.5rem;margin-top:.6rem}
+.pr{display:grid;grid-template-columns:1fr auto;align-items:baseline;padding:.55rem .7rem;border-radius:10px;background:var(--bg)}
+.pr span{font-size:.92rem;color:var(--soft)}
+.pr span::before{content:"";display:inline-block;width:12px;height:4px;border-radius:2px;background:var(--c);margin-right:.5rem;vertical-align:3px}
+.pr b{font-family:"Barlow Condensed";font-size:1.5rem;font-variant-numeric:tabular-nums}
+.pr b small{font-family:Barlow;font-size:.85rem;color:var(--soft);font-weight:500}
+table.fit{width:100%;border-collapse:collapse;font-size:.92rem}
+.fit th,.fit td{padding:.45rem .3rem;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.fit th:first-child,.fit td:first-child{text-align:left}
+.fit th{font-weight:600;color:var(--soft);font-size:.82rem}
+.eq{font-size:.82rem;color:var(--soft);margin-top:.6rem;line-height:1.6}
+.eq code{font-family:ui-monospace,Consolas,monospace;font-size:.8rem;color:var(--ink);overflow-wrap:anywhere}
+
+.gd{display:grid;gap:1.2rem;margin-top:1.4rem}
+.controls{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-bottom:.9rem}
+.btn{padding:.55rem 1rem;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-weight:600;cursor:pointer;min-height:42px}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+label.sel{display:flex;align-items:center;gap:.5rem;font-size:.92rem;color:var(--soft)}
+select{padding:.5rem .6rem;border-radius:10px;border:1.5px solid var(--line);background:#fff;min-height:42px;font-size:16px}
+.readout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-top:.9rem}
+.ro{background:var(--bg);border-radius:10px;padding:.6rem .8rem}
+.ro span{display:block;font-size:.82rem;color:var(--soft)}
+.ro b{font-family:"Barlow Condensed";font-size:1.45rem;font-variant-numeric:tabular-nums}
+.small{height:260px}
+.note{font-size:.88rem;color:var(--mute);margin-top:.8rem;max-width:80ch}
+
+.steps{display:grid;gap:1rem;margin-top:1.4rem}
+.step h3{margin-bottom:.3rem}
+.step p{color:var(--soft);font-size:.95rem}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:.25rem 1rem;margin-top:.7rem;font-size:.95rem}
+.kv dt{color:var(--soft)}
+.kv dd{font-weight:600;font-variant-numeric:tabular-nums}
+
+.hists{display:grid;gap:1rem;margin-top:1.4rem}
+.hist .fig{height:190px}
+.hist .sk{display:flex;justify-content:space-between;gap:.5rem;font-size:.9rem;color:var(--soft);margin-top:.4rem;flex-wrap:wrap}
+.hist .sk b{color:var(--ink)}
+.badge{display:inline-block;font-size:.8rem;font-weight:700;padding:.15rem .55rem;border-radius:999px;background:#E6EDFF;color:var(--blue);margin-left:.4rem;vertical-align:2px}
+
+.box{height:320px}
+.foot{padding:2rem 0;border-top:1px solid var(--line);color:var(--mute);font-size:.9rem}
+.foot .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.cta{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1.4rem}
+.cta a{text-decoration:none}
+
+@media(min-width:900px){
+  .lab{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr)}
+  .gd{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+  .steps{grid-template-columns:repeat(3,1fr)}
+  .hists{grid-template-columns:repeat(3,1fr)}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><b>Regression lab</b><nav><a href="#gd">Gradient descent</a><a href="#data">Data</a><a href="https://github.com/rama-alaqra/Machine-Learning-and-Data-Science">GitHub</a></nav></div></header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <h1>More horsepower, fewer miles per gallon.</h1>
+      <p class="lede">398 cars from the 1970s and early 80s. Compare three regression models fitted with the closed-form normal equation, then pick a horsepower and see what each one predicts.</p>
+
+      <div class="lab">
+        <div class="card">
+          <div class="toggles" role="group" aria-label="Regression models to show">
+            <button class="tg" aria-pressed="true" data-m="lin"><i style="background:var(--lin)"></i>Linear</button>
+            <button class="tg" aria-pressed="true" data-m="log"><i style="background:var(--log)"></i>Logarithmic</button>
+            <button class="tg" aria-pressed="true" data-m="quad"><i style="background:var(--quad)"></i>Quadratic</button>
+          </div>
+          <div class="fig chart" id="scatter"><svg id="sv" aria-label="Scatter plot of horsepower against miles per gallon with fitted regression curves"></svg><div class="tip" id="tip"></div></div>
+          <div class="legend"><span style="--c:var(--usa)">USA</span><span style="--c:var(--asia)">Asia</span><span style="--c:var(--eur)">Europe</span><span style="--c:#9AA0AD">Hover a dot to see the car</span></div>
+        </div>
+
+        <div class="side">
+          <div class="card predict">
+            <h3>Predict fuel economy</h3>
+            <div class="hp" id="hpVal">150 <small>horsepower</small></div>
+            <input type="range" id="hp" min="46" max="230" value="150" aria-label="Horsepower">
+            <div class="preds" id="preds"></div>
+          </div>
+          <div class="card">
+            <h3>How well each model fits</h3>
+            <table class="fit"><thead><tr><th>Model</th><th>R²</th><th>RMSE (mpg)</th></tr></thead><tbody id="fitRows"></tbody></table>
+            <div class="eq" id="eqs"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="gd">
+    <div class="wrap">
+      <h2>Watch gradient descent learn the line</h2>
+      <p class="lede">The same linear model, learned iteratively instead of solved in one step. Both features are min-max scaled to 0–1, the weights start at zero, and every step moves them against the gradient of the mean squared error.</p>
+      <div class="gd">
+        <div class="card">
+          <div class="controls">
+            <button class="btn primary" id="play">Play</button>
+            <button class="btn" id="step">+100 steps</button>
+            <button class="btn" id="reset">Reset</button>
+            <label class="sel">Learning rate
+              <select id="lr"><option>0.001</option><option selected>0.01</option><option>0.1</option><option>0.5</option><option>1</option><option>2.2</option></select>
+            </label>
+          </div>
+          <div class="fig chart" id="gdScatter"><svg id="gv" aria-label="Scaled data with the line learned by gradient descent so far"></svg></div>
+        </div>
+        <div class="card">
+          <h3>Cost per iteration</h3>
+          <div class="fig small"><svg id="cv" aria-label="Cost curve over iterations"></svg></div>
+          <div class="readout">
+            <div class="ro"><span>Iteration</span><b id="it">0</b></div>
+            <div class="ro"><span>Cost</span><b id="cost">–</b></div>
+            <div class="ro"><span>Intercept θ₀</span><b id="t0">0</b></div>
+            <div class="ro"><span>Slope θ₁</span><b id="t1">0</b></div>
+          </div>
+          <p class="note" id="gdNote">At learning rate 0.01, the notebook stops at 10,000 iterations with θ₀ = 0.6254 and θ₁ = −0.7560. Try 2.2 to see it diverge.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="data">
+    <div class="wrap">
+      <h2>Getting the data ready</h2>
+      <p class="lede">Before any model, the notebook checks the data, fills the gaps and looks at how each feature is distributed.</p>
+      <div class="steps">
+        <div class="card step"><h3>Read and inspect</h3><p>Load the CSV with pandas and count rows and columns.</p>
+          <dl class="kv"><dt>Cars</dt><dd>398</dd><dt>Features</dt><dd>8</dd></dl></div>
+        <div class="card step"><h3>Fill missing values</h3><p>Horsepower is skewed, so its gaps get the median. Origin is categorical, so its gaps get the most common value.</p>
+          <dl class="kv"><dt>Horsepower</dt><dd>6 missing → median 93.5</dd><dt>Origin</dt><dd>2 missing → mode “USA”</dd></dl></div>
+        <div class="card step"><h3>Correlation</h3><p>Pearson correlation between horsepower and MPG: strong and negative, so a line is a good first model.</p>
+          <dl class="kv"><dt>r</dt><dd id="corr">−0.7735</dd></dl></div>
+      </div>
+
+      <div class="hists">
+        <div class="card hist"><h3>Acceleration <span class="badge">closest to normal</span></h3><div class="fig"><svg id="h0"></svg></div><div class="sk" id="s0"></div></div>
+        <div class="card hist"><h3>Horsepower</h3><div class="fig"><svg id="h1"></svg></div><div class="sk" id="s1"></div></div>
+        <div class="card hist"><h3>Miles per gallon</h3><div class="fig"><svg id="h2"></svg></div><div class="sk" id="s2"></div></div>
+      </div>
+      <p class="note">This page uses the public UCI copy of the dataset, so the numbers are computed live in your browser. The course copy also had 2 missing origin values, filled with the mode.</p>
+      <p class="note">Skewness two ways: Pearson’s second coefficient, 3 × (mean − median) / standard deviation, and pandas <code>.skew()</code>. All three lean right; horsepower the most.</p>
+
+      <div class="card" style="margin-top:1.2rem">
+        <h3>Fuel economy by country of origin</h3>
+        <div class="fig box"><svg id="bx" aria-label="Box plot of miles per gallon for USA, Asia and Europe"></svg></div>
+        <p class="note" style="margin-top:.3rem">Box: middle 50% of cars. Line: median. Whiskers: up to 1.5 × IQR. Asian cars have the highest median MPG, American cars the lowest and the widest spread.</p>
+      </div>
+
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/rama-alaqra/Machine-Learning-and-Data-Science/blob/main/ASSIGNMENT1.ipynb">Open the notebook</a>
+        <a class="btn" href="https://github.com/rama-alaqra/Machine-Learning-and-Data-Science">View on GitHub</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot"><div class="wrap"><span>ENCS5341 Machine Learning and Data Science · Assignment 1 · Rama Alaqra, Birzeit University</span><span>Data: Auto MPG dataset (UCI Machine Learning Repository)</span></div></footer>
+
+<script>const CARS=[[18.0,130,12.0,0,3504,70,"Chevrolet Chevelle Malibu"],[15.0,165,11.5,0,3693,70,"Buick Skylark 320"],[18.0,150,11.0,0,3436,70,"Plymouth Satellite"],[16.0,150,12.0,0,3433,70,"Amc Rebel Sst"],[17.0,140,10.5,0,3449,70,"Ford Torino"],[15.0,198,10.0,0,4341,70,"Ford Galaxie 500"],[14.0,220,9.0,0,4354,70,"Chevrolet Impala"],[14.0,215,8.5,0,4312,70,"Plymouth Fury Iii"],[14.0,225,10.0,0,4425,70,"Pontiac Catalina"],[15.0,190,8.5,0,3850,70,"Amc Ambassador Dpl"],[15.0,170,10.0,0,3563,70,"Dodge Challenger Se"],[14.0,160,8.0,0,3609,70,"Plymouth 'Cuda 340"],[15.0,150,9.5,0,3761,70,"Chevrolet Monte Carlo"],[14.0,225,10.0,0,3086,70,"Buick Estate Wagon (Sw)"],[24.0,95,15.0,1,2372,70,"Toyota Corona Mark Ii"],[22.0,95,15.5,0,2833,70,"Plymouth Duster"],[18.0,97,15.5,0,2774,70,"Amc Hornet"],[21.0,85,16.0,0,2587,70,"Ford Maverick"],[27.0,88,14.5,1,2130,70,"Datsun Pl510"],[26.0,46,20.5,2,1835,70,"Volkswagen 1131 Deluxe Sedan"],[25.0,87,17.5,2,2672,70,"Peugeot 504"],[24.0,90,14.5,2,2430,70,"Audi 100 Ls"],[25.0,95,17.5,2,2375,70,"Saab 99E"],[26.0,113,12.5,2,2234,70,"Bmw 2002"],[21.0,90,15.0,0,2648,70,"Amc Gremlin"],[10.0,215,14.0,0,4615,70,"Ford F250"],[10.0,200,15.0,0,4376,70,"Chevy C20"],[11.0,210,13.5,0,4382,70,"Dodge D200"],[9.0,193,18.5,0,4732,70,"Hi 1200D"],[27.0,88,14.5,1,2130,71,"Datsun Pl510"],[28.0,90,15.5,0,2264,71,"Chevrolet Vega 2300"],[25.0,95,14.0,1,2228,71,"Toyota Corona"],[25.0,null,19.0,0,2046,71,"Ford Pinto"],[19.0,100,13.0,0,2634,71,"Amc Gremlin"],[16.0,105,15.5,0,3439,71,"Plymouth Satellite Custom"],[17.0,100,15.5,0,3329,71,"Chevrolet Chevelle Malibu"],[19.0,88,15.5,0,3302,71,"Ford Torino 500"],[18.0,100,15.5,0,3288,71,"Amc Matador"],[14.0,165,12.0,0,4209,71,"Chevrolet Impala"],[14.0,175,11.5,0,4464,71,"Pontiac Catalina Brougham"],[14.0,153,13.5,0,4154,71,"Ford Galaxie 500"],[14.0,150,13.0,0,4096,71,"Plymouth Fury Iii"],[12.0,180,11.5,0,4955,71,"Dodge Monaco (Sw)"],[13.0,170,12.0,0,4746,71,"Ford Country Squire (Sw)"],[13.0,175,12.0,0,5140,71,"Pontiac Safari (Sw)"],[18.0,110,13.5,0,2962,71,"Amc Hornet Sportabout (Sw)"],[22.0,72,19.0,0,2408,71,"Chevrolet Vega (Sw)"],[19.0,100,15.0,0,3282,71,"Pontiac Firebird"],[18.0,88,14.5,0,3139,71,"Ford Mustang"],[23.0,86,14.0,0,2220,71,"Mercury Capri 2000"],[28.0,90,14.0,2,2123,71,"Opel 1900"],[30.0,70,19.5,2,2074,71,"Peugeot 304"],[30.0,76,14.5,2,2065,71,"Fiat 124B"],[31.0,65,19.0,1,1773,71,"Toyota Corolla 1200"],[35.0,69,18.0,1,1613,71,"Datsun 1200"],[27.0,60,19.0,2,1834,71,"Volkswagen Model 111"],[26.0,70,20.5,0,1955,71,"Plymouth Cricket"],[24.0,95,15.5,1,2278,72,"Toyota Corona Hardtop"],[25.0,80,17.0,0,2126,72,"Dodge Colt Hardtop"],[23.0,54,23.5,2,2254,72,"Volkswagen Type 3"],[20.0,90,19.5,0,2408,72,"Chevrolet Vega"],[21.0,86,16.5,0,2226,72,"Ford Pinto Runabout"],[13.0,165,12.0,0,4274,72,"Chevrolet Impala"],[14.0,175,12.0,0,4385,72,"Pontiac Catalina"],[15.0,150,13.5,0,4135,72,"Plymouth Fury Iii"],[14.0,153,13.0,0,4129,72,"Ford Galaxie 500"],[17.0,150,11.5,0,3672,72,"Amc Ambassador Sst"],[11.0,208,11.0,0,4633,72,"Mercury Marquis"],[13.0,155,13.5,0,4502,72,"Buick Lesabre Custom"],[12.0,160,13.5,0,4456,72,"Oldsmobile Delta 88 Royale"],[13.0,190,12.5,0,4422,72,"Chrysler Newport Royal"],[19.0,97,13.5,1,2330,72,"Mazda Rx2 Coupe"],[15.0,150,12.5,0,3892,72,"Amc Matador (Sw)"],[13.0,130,14.0,0,4098,72,"Chevrolet Chevelle Concours (Sw)"],[13.0,140,16.0,0,4294,72,"Ford Gran Torino (Sw)"],[14.0,150,14.0,0,4077,72,"Plymouth Satellite Custom (Sw)"],[18.0,112,14.5,2,2933,72,"Volvo 145E (Sw)"],[22.0,76,18.0,2,2511,72,"Volkswagen 411 (Sw)"],[21.0,87,19.5,2,2979,72,"Peugeot 504 (Sw)"],[26.0,69,18.0,2,2189,72,"Renault 12 (Sw)"],[22.0,86,16.0,0,2395,72,"Ford Pinto (Sw)"],[28.0,92,17.0,1,2288,72,"Datsun 510 (Sw)"],[23.0,97,14.5,1,2506,72,"Toyouta Corona Mark Ii (Sw)"],[28.0,80,15.0,0,2164,72,"Dodge Colt (Sw)"],[27.0,88,16.5,1,2100,72,"Toyota Corolla 1600 (Sw)"],[13.0,175,13.0,0,4100,73,"Buick Century 350"],[14.0,150,11.5,0,3672,73,"Amc Matador"],[13.0,145,13.0,0,3988,73,"Chevrolet Malibu"],[14.0,137,14.5,0,4042,73,"Ford Gran Torino"],[15.0,150,12.5,0,3777,73,"Dodge Coronet Custom"],[12.0,198,11.5,0,4952,73,"Mercury Marquis Brougham"],[13.0,150,12.0,0,4464,73,"Chevrolet Caprice Classic"],[13.0,158,13.0,0,4363,73,"Ford Ltd"],[14.0,150,14.5,0,4237,73,"Plymouth Fury Gran Sedan"],[13.0,215,11.0,0,4735,73,"Chrysler New Yorker Brougham"],[12.0,225,11.0,0,4951,73,"Buick Electra 225 Custom"],[13.0,175,11.0,0,3821,73,"Amc Ambassador Brougham"],[18.0,105,16.5,0,3121,73,"Plymouth Valiant"],[16.0,100,18.0,0,3278,73,"Chevrolet Nova Custom"],[18.0,100,16.0,0,2945,73,"Amc Hornet"],[18.0,88,16.5,0,3021,73,"Ford Maverick"],[23.0,95,16.0,0,2904,73,"Plymouth Duster"],[26.0,46,21.0,2,1950,73,"Volkswagen Super Beetle"],[11.0,150,14.0,0,4997,73,"Chevrolet Impala"],[12.0,167,12.5,0,4906,73,"Ford Country"],[13.0,170,13.0,0,4654,73,"Plymouth Custom Suburb"],[12.0,180,12.5,0,4499,73,"Oldsmobile Vista Cruiser"],[18.0,100,15.0,0,2789,73,"Amc Gremlin"],[20.0,88,19.0,1,2279,73,"Toyota Carina"],[21.0,72,19.5,0,2401,73,"Chevrolet Vega"],[22.0,94,16.5,1,2379,73,"Datsun 610"],[18.0,90,13.5,1,2124,73,"Maxda Rx3"],[19.0,85,18.5,0,2310,73,"Ford Pinto"],[21.0,107,14.0,0,2472,73,"Mercury Capri V6"],[26.0,90,15.5,2,2265,73,"Fiat 124 Sport Coupe"],[15.0,145,13.0,0,4082,73,"Chevrolet Monte Carlo S"],[16.0,230,9.5,0,4278,73,"Pontiac Grand Prix"],[29.0,49,19.5,2,1867,73,"Fiat 128"],[24.0,75,15.5,2,2158,73,"Opel Manta"],[20.0,91,14.0,2,2582,73,"Audi 100Ls"],[19.0,112,15.5,2,2868,73,"Volvo 144Ea"],[15.0,150,11.0,0,3399,73,"Dodge Dart Custom"],[24.0,110,14.0,2,2660,73,"Saab 99Le"],[20.0,122,13.5,1,2807,73,"Toyota Mark Ii"],[11.0,180,11.0,0,3664,73,"Oldsmobile Omega"],[20.0,95,16.5,0,3102,74,"Plymouth Duster"],[21.0,null,17.0,0,2875,74,"Ford Maverick"],[19.0,100,16.0,0,2901,74,"Amc Hornet"],[15.0,100,17.0,0,3336,74,"Chevrolet Nova"],[31.0,67,19.0,1,1950,74,"Datsun B210"],[26.0,80,16.5,0,2451,74,"Ford Pinto"],[32.0,65,21.0,1,1836,74,"Toyota Corolla 1200"],[25.0,75,17.0,0,2542,74,"Chevrolet Vega"],[16.0,100,17.0,0,3781,74,"Chevrolet Chevelle Malibu Classic"],[16.0,110,18.0,0,3632,74,"Amc Matador"],[18.0,105,16.5,0,3613,74,"Plymouth Satellite Sebring"],[16.0,140,14.0,0,4141,74,"Ford Gran Torino"],[13.0,150,14.5,0,4699,74,"Buick Century Luxus (Sw)"],[14.0,150,13.5,0,4457,74,"Dodge Coronet Custom (Sw)"],[14.0,140,16.0,0,4638,74,"Ford Gran Torino (Sw)"],[14.0,150,15.5,0,4257,74,"Amc Matador (Sw)"],[29.0,83,16.5,2,2219,74,"Audi Fox"],[26.0,67,15.5,2,1963,74,"Volkswagen Dasher"],[26.0,78,14.5,2,2300,74,"Opel Manta"],[31.0,52,16.5,1,1649,74,"Toyota Corona"],[32.0,61,19.0,1,2003,74,"Datsun 710"],[28.0,75,14.5,0,2125,74,"Dodge Colt"],[24.0,75,15.5,2,2108,74,"Fiat 128"],[26.0,75,14.0,2,2246,74,"Fiat 124 Tc"],[24.0,97,15.0,1,2489,74,"Honda Civic"],[26.0,93,15.5,1,2391,74,"Subaru"],[31.0,67,16.0,2,2000,74,"Fiat X1.9"],[19.0,95,16.0,0,3264,75,"Plymouth Valiant Custom"],[18.0,105,16.0,0,3459,75,"Chevrolet Nova"],[15.0,72,21.0,0,3432,75,"Mercury Monarch"],[15.0,72,19.5,0,3158,75,"Ford Maverick"],[16.0,170,11.5,0,4668,75,"Pontiac Catalina"],[15.0,145,14.0,0,4440,75,"Chevrolet Bel Air"],[16.0,150,14.5,0,4498,75,"Plymouth Grand Fury"],[14.0,148,13.5,0,4657,75,"Ford Ltd"],[17.0,110,21.0,0,3907,75,"Buick Century"],[16.0,105,18.5,0,3897,75,"Chevroelt Chevelle Malibu"],[15.0,110,19.0,0,3730,75,"Amc Matador"],[18.0,95,19.0,0,3785,75,"Plymouth Fury"],[21.0,110,15.0,0,3039,75,"Buick Skyhawk"],[20.0,110,13.5,0,3221,75,"Chevrolet Monza 2+2"],[13.0,129,12.0,0,3169,75,"Ford Mustang Ii"],[29.0,75,16.0,1,2171,75,"Toyota Corolla"],[23.0,83,17.0,0,2639,75,"Ford Pinto"],[20.0,100,16.0,0,2914,75,"Amc Gremlin"],[23.0,78,18.5,0,2592,75,"Pontiac Astro"],[24.0,96,13.5,1,2702,75,"Toyota Corona"],[25.0,71,16.5,2,2223,75,"Volkswagen Dasher"],[24.0,97,17.0,1,2545,75,"Datsun 710"],[18.0,97,14.5,0,2984,75,"Ford Pinto"],[29.0,70,14.0,2,1937,75,"Volkswagen Rabbit"],[19.0,90,17.0,0,3211,75,"Amc Pacer"],[23.0,95,15.0,2,2694,75,"Audi 100Ls"],[23.0,88,17.0,2,2957,75,"Peugeot 504"],[22.0,98,14.5,2,2945,75,"Volvo 244Dl"],[25.0,115,13.5,2,2671,75,"Saab 99Le"],[33.0,53,17.5,1,1795,75,"Honda Civic Cvcc"],[28.0,86,15.5,2,2464,76,"Fiat 131"],[25.0,81,16.9,2,2220,76,"Opel 1900"],[25.0,92,14.9,0,2572,76,"Capri Ii"],[26.0,79,17.7,0,2255,76,"Dodge Colt"],[27.0,83,15.3,2,2202,76,"Renault 12Tl"],[17.5,140,13.0,0,4215,76,"Chevrolet Chevelle Malibu Classic"],[16.0,150,13.0,0,4190,76,"Dodge Coronet Brougham"],[15.5,120,13.9,0,3962,76,"Amc Matador"],[14.5,152,12.8,0,4215,76,"Ford Gran Torino"],[22.0,100,15.4,0,3233,76,"Plymouth Valiant"],[22.0,105,14.5,0,3353,76,"Chevrolet Nova"],[24.0,81,17.6,0,3012,76,"Ford Maverick"],[22.5,90,17.6,0,3085,76,"Amc Hornet"],[29.0,52,22.2,0,2035,76,"Chevrolet Chevette"],[24.5,60,22.1,0,2164,76,"Chevrolet Woody"],[29.0,70,14.2,2,1937,76,"Vw Rabbit"],[33.0,53,17.4,1,1795,76,"Honda Civic"],[20.0,100,17.7,0,3651,76,"Dodge Aspen Se"],[18.0,78,21.0,0,3574,76,"Ford Granada Ghia"],[18.5,110,16.2,0,3645,76,"Pontiac Ventura Sj"],[17.5,95,17.8,0,3193,76,"Amc Pacer D/L"],[29.5,71,12.2,2,1825,76,"Volkswagen Rabbit"],[32.0,70,17.0,1,1990,76,"Datsun B-210"],[28.0,75,16.4,1,2155,76,"Toyota Corolla"],[26.5,72,13.6,0,2565,76,"Ford Pinto"],[20.0,102,15.7,2,3150,76,"Volvo 245"],[13.0,150,13.2,0,3940,76,"Plymouth Volare Premier V8"],[19.0,88,21.9,2,3270,76,"Peugeot 504"],[19.0,108,15.5,1,2930,76,"Toyota Mark Ii"],[16.5,120,16.7,2,3820,76,"Mercedes-Benz 280S"],[16.5,180,12.1,0,4380,76,"Cadillac Seville"],[13.0,145,12.0,0,4055,76,"Chevy C10"],[13.0,130,15.0,0,3870,76,"Ford F108"],[13.0,150,14.0,0,3755,76,"Dodge D100"],[31.5,68,18.5,1,2045,77,"Honda Accord Cvcc"],[30.0,80,14.8,0,2155,77,"Buick Opel Isuzu Deluxe"],[36.0,58,18.6,2,1825,77,"Renault 5 Gtl"],[25.5,96,15.5,0,2300,77,"Plymouth Arrow Gs"],[33.5,70,16.8,1,1945,77,"Datsun F-10 Hatchback"],[17.5,145,12.5,0,3880,77,"Chevrolet Caprice Classic"],[17.0,110,19.0,0,4060,77,"Oldsmobile Cutlass Supreme"],[15.5,145,13.7,0,4140,77,"Dodge Monaco Brougham"],[15.0,130,14.9,0,4295,77,"Mercury Cougar Brougham"],[17.5,110,16.4,0,3520,77,"Chevrolet Concours"],[20.5,105,16.9,0,3425,77,"Buick Skylark"],[19.0,100,17.7,0,3630,77,"Plymouth Volare Custom"],[18.5,98,19.0,0,3525,77,"Ford Granada"],[16.0,180,11.1,0,4220,77,"Pontiac Grand Prix Lj"],[15.5,170,11.4,0,4165,77,"Chevrolet Monte Carlo Landau"],[15.5,190,12.2,0,4325,77,"Chrysler Cordoba"],[16.0,149,14.5,0,4335,77,"Ford Thunderbird"],[29.0,78,14.5,2,1940,77,"Volkswagen Rabbit Custom"],[24.5,88,16.0,0,2740,77,"Pontiac Sunbird Coupe"],[26.0,75,18.2,1,2265,77,"Toyota Corolla Liftback"],[25.5,89,15.8,0,2755,77,"Ford Mustang Ii 2+2"],[30.5,63,17.0,0,2051,77,"Chevrolet Chevette"],[33.5,83,15.9,0,2075,77,"Dodge Colt M/M"],[30.0,67,16.4,1,1985,77,"Subaru Dl"],[30.5,78,14.1,2,2190,77,"Volkswagen Dasher"],[22.0,97,14.5,1,2815,77,"Datsun 810"],[21.5,110,12.8,2,2600,77,"Bmw 320I"],[21.5,110,13.5,1,2720,77,"Mazda Rx-4"],[43.1,48,21.5,2,1985,78,"Volkswagen Rabbit Custom Diesel"],[36.1,66,14.4,0,1800,78,"Ford Fiesta"],[32.8,52,19.4,1,1985,78,"Mazda Glc Deluxe"],[39.4,70,18.6,1,2070,78,"Datsun B210 Gx"],[36.1,60,16.4,1,1800,78,"Honda Civic Cvcc"],[19.9,110,15.5,0,3365,78,"Oldsmobile Cutlass Salon Brougham"],[19.4,140,13.2,0,3735,78,"Dodge Diplomat"],[20.2,139,12.8,0,3570,78,"Mercury Monarch Ghia"],[19.2,105,19.2,0,3535,78,"Pontiac Phoenix Lj"],[20.5,95,18.2,0,3155,78,"Chevrolet Malibu"],[20.2,85,15.8,0,2965,78,"Ford Fairmont (Auto)"],[25.1,88,15.4,0,2720,78,"Ford Fairmont (Man)"],[20.5,100,17.2,0,3430,78,"Plymouth Volare"],[19.4,90,17.2,0,3210,78,"Amc Concord"],[20.6,105,15.8,0,3380,78,"Buick Century Special"],[20.8,85,16.7,0,3070,78,"Mercury Zephyr"],[18.6,110,18.7,0,3620,78,"Dodge Aspen"],[18.1,120,15.1,0,3410,78,"Amc Concord D/L"],[19.2,145,13.2,0,3425,78,"Chevrolet Monte Carlo Landau"],[17.7,165,13.4,0,3445,78,"Buick Regal Sport Coupe (Turbo)"],[18.1,139,11.2,0,3205,78,"Ford Futura"],[17.5,140,13.7,0,4080,78,"Dodge Magnum Xe"],[30.0,68,16.5,0,2155,78,"Chevrolet Chevette"],[27.5,95,14.2,1,2560,78,"Toyota Corona"],[27.2,97,14.7,1,2300,78,"Datsun 510"],[30.9,75,14.5,0,2230,78,"Dodge Omni"],[21.1,95,14.8,1,2515,78,"Toyota Celica Gt Liftback"],[23.2,105,16.7,0,2745,78,"Plymouth Sapporo"],[23.8,85,17.6,0,2855,78,"Oldsmobile Starfire Sx"],[23.9,97,14.9,1,2405,78,"Datsun 200-Sx"],[20.3,103,15.9,2,2830,78,"Audi 5000"],[17.0,125,13.6,2,3140,78,"Volvo 264Gl"],[21.6,115,15.7,2,2795,78,"Saab 99Gle"],[16.2,133,15.8,2,3410,78,"Peugeot 604Sl"],[31.5,71,14.9,2,1990,78,"Volkswagen Scirocco"],[29.5,68,16.6,1,2135,78,"Honda Accord Lx"],[21.5,115,15.4,0,3245,79,"Pontiac Lemans V6"],[19.8,85,18.2,0,2990,79,"Mercury Zephyr 6"],[22.3,88,17.3,0,2890,79,"Ford Fairmont 4"],[20.2,90,18.2,0,3265,79,"Amc Concord Dl 6"],[20.6,110,16.6,0,3360,79,"Dodge Aspen 6"],[17.0,130,15.4,0,3840,79,"Chevrolet Caprice Classic"],[17.6,129,13.4,0,3725,79,"Ford Ltd Landau"],[16.5,138,13.2,0,3955,79,"Mercury Grand Marquis"],[18.2,135,15.2,0,3830,79,"Dodge St. Regis"],[16.9,155,14.9,0,4360,79,"Buick Estate Wagon (Sw)"],[15.5,142,14.3,0,4054,79,"Ford Country Squire (Sw)"],[19.2,125,15.0,0,3605,79,"Chevrolet Malibu Classic (Sw)"],[18.5,150,13.0,0,3940,79,"Chrysler Lebaron Town @ Country (Sw)"],[31.9,71,14.0,2,1925,79,"Vw Rabbit Custom"],[34.1,65,15.2,1,1975,79,"Maxda Glc Deluxe"],[35.7,80,14.4,0,1915,79,"Dodge Colt Hatchback Custom"],[27.4,80,15.0,0,2670,79,"Amc Spirit Dl"],[25.4,77,20.1,2,3530,79,"Mercedes Benz 300D"],[23.0,125,17.4,0,3900,79,"Cadillac Eldorado"],[27.2,71,24.8,2,3190,79,"Peugeot 504"],[23.9,90,22.2,0,3420,79,"Oldsmobile Cutlass Salon Brougham"],[34.2,70,13.2,0,2200,79,"Plymouth Horizon"],[34.5,70,14.9,0,2150,79,"Plymouth Horizon Tc3"],[31.8,65,19.2,1,2020,79,"Datsun 210"],[37.3,69,14.7,2,2130,79,"Fiat Strada Custom"],[28.4,90,16.0,0,2670,79,"Buick Skylark Limited"],[28.8,115,11.3,0,2595,79,"Chevrolet Citation"],[26.8,115,12.9,0,2700,79,"Oldsmobile Omega Brougham"],[33.5,90,13.2,0,2556,79,"Pontiac Phoenix"],[41.5,76,14.7,2,2144,80,"Vw Rabbit"],[38.1,60,18.8,1,1968,80,"Toyota Corolla Tercel"],[32.1,70,15.5,0,2120,80,"Chevrolet Chevette"],[37.2,65,16.4,1,2019,80,"Datsun 310"],[28.0,90,16.5,0,2678,80,"Chevrolet Citation"],[26.4,88,18.1,0,2870,80,"Ford Fairmont"],[24.3,90,20.1,0,3003,80,"Amc Concord"],[19.1,90,18.7,0,3381,80,"Dodge Aspen"],[34.3,78,15.8,2,2188,80,"Audi 4000"],[29.8,90,15.5,1,2711,80,"Toyota Corona Liftback"],[31.3,75,17.5,1,2542,80,"Mazda 626"],[37.0,92,15.0,1,2434,80,"Datsun 510 Hatchback"],[32.2,75,15.2,1,2265,80,"Toyota Corolla"],[46.6,65,17.9,1,2110,80,"Mazda Glc"],[27.9,105,14.4,0,2800,80,"Dodge Colt"],[40.8,65,19.2,1,2110,80,"Datsun 210"],[44.3,48,21.7,2,2085,80,"Vw Rabbit C (Diesel)"],[43.4,48,23.7,2,2335,80,"Vw Dasher (Diesel)"],[36.4,67,19.9,2,2950,80,"Audi 5000S (Diesel)"],[30.0,67,21.8,2,3250,80,"Mercedes-Benz 240D"],[44.6,67,13.8,1,1850,80,"Honda Civic 1500 Gl"],[40.9,null,17.3,2,1835,80,"Renault Lecar Deluxe"],[33.8,67,18.0,1,2145,80,"Subaru Dl"],[29.8,62,15.3,2,1845,80,"Vokswagen Rabbit"],[32.7,132,11.4,1,2910,80,"Datsun 280-Zx"],[23.7,100,12.5,1,2420,80,"Mazda Rx-7 Gs"],[35.0,88,15.1,2,2500,80,"Triumph Tr7 Coupe"],[23.6,null,14.3,0,2905,80,"Ford Mustang Cobra"],[32.4,72,17.0,1,2290,80,"Honda Accord"],[27.2,84,15.7,0,2490,81,"Plymouth Reliant"],[26.6,84,16.4,0,2635,81,"Buick Skylark"],[25.8,92,14.4,0,2620,81,"Dodge Aries Wagon (Sw)"],[23.5,110,12.6,0,2725,81,"Chevrolet Citation"],[30.0,84,12.9,0,2385,81,"Plymouth Reliant"],[39.1,58,16.9,1,1755,81,"Toyota Starlet"],[39.0,64,16.4,0,1875,81,"Plymouth Champ"],[35.1,60,16.1,1,1760,81,"Honda Civic 1300"],[32.3,67,17.8,1,2065,81,"Subaru"],[37.0,65,19.4,1,1975,81,"Datsun 210 Mpg"],[37.7,62,17.3,1,2050,81,"Toyota Tercel"],[34.1,68,16.0,1,1985,81,"Mazda Glc 4"],[34.7,63,14.9,0,2215,81,"Plymouth Horizon 4"],[34.4,65,16.2,0,2045,81,"Ford Escort 4W"],[29.9,65,20.7,0,2380,81,"Ford Escort 2H"],[33.0,74,14.2,2,2190,81,"Volkswagen Jetta"],[34.5,null,15.8,2,2320,81,"Renault 18I"],[33.7,75,14.4,1,2210,81,"Honda Prelude"],[32.4,75,16.8,1,2350,81,"Toyota Corolla"],[32.9,100,14.8,1,2615,81,"Datsun 200Sx"],[31.6,74,18.3,1,2635,81,"Mazda 626"],[28.1,80,20.4,2,3230,81,"Peugeot 505S Turbo Diesel"],[30.7,76,19.6,2,3160,81,"Volvo Diesel"],[25.4,116,12.6,1,2900,81,"Toyota Cressida"],[24.2,120,13.8,1,2930,81,"Datsun 810 Maxima"],[22.4,110,15.8,0,3415,81,"Buick Century"],[26.6,105,19.0,0,3725,81,"Oldsmobile Cutlass Ls"],[20.2,88,17.1,0,3060,81,"Ford Granada Gl"],[17.6,85,16.6,0,3465,81,"Chrysler Lebaron Salon"],[28.0,88,19.6,0,2605,82,"Chevrolet Cavalier"],[27.0,88,18.6,0,2640,82,"Chevrolet Cavalier Wagon"],[34.0,88,18.0,0,2395,82,"Chevrolet Cavalier 2-Door"],[31.0,85,16.2,0,2575,82,"Pontiac J2000 Se Hatchback"],[29.0,84,16.0,0,2525,82,"Dodge Aries Se"],[27.0,90,18.0,0,2735,82,"Pontiac Phoenix"],[24.0,92,16.4,0,2865,82,"Ford Fairmont Futura"],[23.0,null,20.5,0,3035,82,"Amc Concord Dl"],[36.0,74,15.3,2,1980,82,"Volkswagen Rabbit L"],[37.0,68,18.2,1,2025,82,"Mazda Glc Custom L"],[31.0,68,17.6,1,1970,82,"Mazda Glc Custom"],[38.0,63,14.7,0,2125,82,"Plymouth Horizon Miser"],[36.0,70,17.3,0,2125,82,"Mercury Lynx L"],[36.0,88,14.5,1,2160,82,"Nissan Stanza Xe"],[36.0,75,14.5,1,2205,82,"Honda Accord"],[34.0,70,16.9,1,2245,82,"Toyota Corolla"],[38.0,67,15.0,1,1965,82,"Honda Civic"],[32.0,67,15.7,1,1965,82,"Honda Civic (Auto)"],[38.0,67,16.2,1,1995,82,"Datsun 310 Gx"],[25.0,110,16.4,0,2945,82,"Buick Century Limited"],[38.0,85,17.0,0,3015,82,"Oldsmobile Cutlass Ciera (Diesel)"],[26.0,92,14.5,0,2585,82,"Chrysler Lebaron Medallion"],[22.0,112,14.7,0,2835,82,"Ford Granada L"],[32.0,96,13.9,1,2665,82,"Toyota Celica Gt"],[36.0,84,13.0,0,2370,82,"Dodge Charger 2.2"],[27.0,90,17.3,0,2950,82,"Chevrolet Camaro"],[27.0,86,15.6,0,2790,82,"Ford Mustang Gl"],[44.0,52,24.6,2,2130,82,"Vw Pickup"],[32.0,84,11.6,0,2295,82,"Dodge Rampage"],[28.0,79,18.6,0,2625,82,"Ford Ranger"],[31.0,82,19.4,0,2720,82,"Chevy S-10"]];</script>
+<script>
+{
+const NS="http://www.w3.org/2000/svg";
+const ORIG=["USA","Asia","Europe"], OCOL=["var(--usa)","var(--asia)","var(--eur)"];
+const MC={lin:"var(--lin)",log:"var(--log)",quad:"var(--quad)"}, MN={lin:"Linear",log:"Logarithmic",quad:"Quadratic"};
+
+/* ---------- data + cleaning (median fill, as in the notebook) ---------- */
+const hpKnown=CARS.filter(c=>c[1]!==null).map(c=>c[1]).sort((a,b)=>a-b);
+const med=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2;};
+const hpMed=med(hpKnown);
+const cars=CARS.map(c=>({mpg:c[0],hp:c[1]===null?hpMed:c[1],filled:c[1]===null,acc:c[2],o:c[3],w:c[4],yr:c[5],name:c[6]}));
+const X=cars.map(c=>c.hp), Y=cars.map(c=>c.mpg);
+const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
+const std=a=>{const m=mean(a);return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/(a.length-1));};
+
+/* ---------- closed-form fits (normal equation) ---------- */
+function solve(A,b){ // Gaussian elimination
+  const n=b.length, M=A.map((r,i)=>[...r,b[i]]);
+  for(let i=0;i<n;i++){ let p=i; for(let r=i+1;r<n;r++) if(Math.abs(M[r][i])>Math.abs(M[p][i])) p=r; [M[i],M[p]]=[M[p],M[i]];
+    for(let r=0;r<n;r++){ if(r===i) continue; const f=M[r][i]/M[i][i]; for(let k=i;k<=n;k++) M[r][k]-=f*M[i][k]; } }
+  return M.map((r,i)=>r[n]/r[i]);
+}
+function normalEq(feats){ // feats: x -> [1, f1, f2...]
+  const rows=X.map(feats), k=rows[0].length, A=[...Array(k)].map(()=>Array(k).fill(0)), b=Array(k).fill(0);
+  rows.forEach((r,i)=>{ for(let a=0;a<k;a++){ b[a]+=r[a]*Y[i]; for(let c=0;c<k;c++) A[a][c]+=r[a]*r[c]; } });
+  return solve(A,b);
+}
+const FEATS={lin:x=>[1,x],log:x=>[1,Math.log(x)],quad:x=>[1,x,x*x]};
+const TH={}; for(const m in FEATS) TH[m]=normalEq(FEATS[m]);
+const pred=(m,x)=>FEATS[m](x).reduce((s,v,i)=>s+v*TH[m][i],0);
+const ym=mean(Y), sst=Y.reduce((s,v)=>s+(v-ym)**2,0);
+const STATS={}; for(const m in TH){ const sse=X.reduce((s,x,i)=>s+(Y[i]-pred(m,x))**2,0); STATS[m]={r2:1-sse/sst,rmse:Math.sqrt(sse/Y.length)}; }
+
+/* ---------- svg helpers ---------- */
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
+function frame(svg,xd,yd,opts){
+  svg.innerHTML=""; const W=svg.clientWidth||600,H=svg.clientHeight||400, m={l:44,r:20,t:10,b:opts.xlabel?40:26};
+  const sx=v=>m.l+(v-xd[0])/(xd[1]-xd[0])*(W-m.l-m.r), sy=v=>H-m.b-(v-yd[0])/(yd[1]-yd[0])*(H-m.t-m.b);
+  const g=el("g",{},svg), narrow=W<420;
+  (opts.yt||[]).forEach(t=>{el("line",{x1:m.l,x2:W-m.r,y1:sy(t),y2:sy(t),stroke:"#E7E8E3"},g);const tx=el("text",{x:m.l-7,y:sy(t)+4,"text-anchor":"end","font-size":11,fill:"#8A90A0"},g);tx.textContent=t;});
+  (opts.xt||[]).filter((t,i)=>!narrow||i%2===0).forEach(t=>{const tx=el("text",{x:sx(t),y:H-m.b+16,"text-anchor":"middle","font-size":11,fill:"#8A90A0"},g);tx.textContent=t;});
+  if(opts.xlabel){const t=el("text",{x:(m.l+W-m.r)/2,y:H-4,"text-anchor":"middle","font-size":12,fill:"#4B5363"},g);t.textContent=opts.xlabel;}
+  if(opts.ylabel){const t=el("text",{x:12,y:(m.t+H-m.b)/2,"text-anchor":"middle","font-size":12,fill:"#4B5363",transform:`rotate(-90 12 ${(m.t+H-m.b)/2})`},g);t.textContent=opts.ylabel;}
+  return {sx,sy,W,H,m};
+}
+const path=pts=>pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+","+p[1].toFixed(1)).join("");
+
+/* ---------- main scatter ---------- */
+const sv=document.getElementById("sv"), tip=document.getElementById("tip"), box=document.getElementById("scatter");
+const shown={lin:true,log:true,quad:true}; let hpSel=150;
+function drawScatter(){
+  const f=frame(sv,[40,235],[5,48],{xt:[50,75,100,125,150,175,200,225],yt:[10,20,30,40],xlabel:"Horsepower",ylabel:"Miles per gallon"});
+  const g=el("g",{},sv);
+  cars.forEach(c=>{const d=el("circle",{cx:f.sx(c.hp),cy:f.sy(c.mpg),r:f.W<420?3:3.6,fill:OCOL[c.o],"fill-opacity":.55,stroke:c.filled?"#121826":"none","stroke-width":1.2},g);
+    d.addEventListener("pointerenter",()=>{tip.innerHTML="<b></b><span></span>";tip.firstChild.textContent=c.name+" ("+(1900+c.yr)+")";tip.lastChild.textContent=c.mpg+" mpg · "+c.hp+" hp"+(c.filled?" (filled with median)":"")+" · "+ORIG[c.o];
+      tip.style.left=f.sx(c.hp)+"px";tip.style.top=f.sy(c.mpg)+"px";tip.style.opacity=1;d.setAttribute("r",6);});
+    d.addEventListener("pointerleave",()=>{tip.style.opacity=0;d.setAttribute("r",f.W<420?3:3.6);});
+  });
+  for(const m of ["lin","log","quad"]){ if(!shown[m]) continue;
+    const pts=[];for(let x=46;x<=230;x+=2)pts.push([f.sx(x),f.sy(pred(m,x))]);
+    el("path",{d:path(pts),fill:"none",stroke:MC[m],"stroke-width":3,"stroke-linecap":"round"},sv);
+  }
+  el("line",{x1:f.sx(hpSel),x2:f.sx(hpSel),y1:f.sy(48),y2:f.sy(5),stroke:"#121826","stroke-dasharray":"4 4","stroke-width":1.2},sv);
+  for(const m of ["lin","log","quad"]) if(shown[m]) el("circle",{cx:f.sx(hpSel),cy:f.sy(pred(m,hpSel)),r:6,fill:"#fff",stroke:MC[m],"stroke-width":3},sv);
+}
+document.querySelectorAll(".tg").forEach(b=>b.addEventListener("click",()=>{const m=b.dataset.m;shown[m]=!shown[m];b.setAttribute("aria-pressed",shown[m]);drawScatter();}));
+
+/* ---------- prediction panel ---------- */
+const hp=document.getElementById("hp"), preds=document.getElementById("preds");
+function updatePred(){
+  hpSel=+hp.value; document.getElementById("hpVal").innerHTML=hpSel+" <small>horsepower</small>";
+  preds.innerHTML=["lin","log","quad"].map(m=>`<div class="pr" style="--c:${MC[m]}"><span>${MN[m]}</span><b>${pred(m,hpSel).toFixed(1)} <small>mpg</small></b></div>`).join("");
+  drawScatter();
+}
+hp.addEventListener("input",updatePred);
+document.getElementById("fitRows").innerHTML=["lin","log","quad"].map(m=>`<tr><td>${MN[m]}</td><td>${STATS[m].r2.toFixed(3)}</td><td>${STATS[m].rmse.toFixed(2)}</td></tr>`).join("");
+const fmt=(v,d)=>(v<0?"− ":"+ ")+Math.abs(v).toFixed(d);
+document.getElementById("eqs").innerHTML=
+  `<code>mpg = ${TH.lin[0].toFixed(2)} ${fmt(TH.lin[1],4)}·hp</code><br><code>mpg = ${TH.log[0].toFixed(2)} ${fmt(TH.log[1],3)}·ln(hp)</code><br><code>mpg = ${TH.quad[0].toFixed(2)} ${fmt(TH.quad[1],4)}·hp ${fmt(TH.quad[2],6)}·hp²</code><br>θ = (XᵀX)⁻¹Xᵀy`;
+
+/* ---------- gradient descent ---------- */
+const hmin=Math.min(...X),hmax=Math.max(...X),mmin=Math.min(...Y),mmax=Math.max(...Y);
+const XS=X.map(v=>(v-hmin)/(hmax-hmin)), YS=Y.map(v=>(v-mmin)/(mmax-mmin)), N=XS.length;
+let th=[0,0], it=0, costs=[], timer=null;
+function gdStep(lr){
+  let g0=0,g1=0,c=0;
+  for(let i=0;i<N;i++){const e=th[0]+th[1]*XS[i]-YS[i];g0+=e;g1+=e*XS[i];c+=e*e;}
+  th=[th[0]-lr/N*g0, th[1]-lr/N*g1]; it++; costs.push(c/(2*N));
+}
+const gv=document.getElementById("gv"), cv=document.getElementById("cv");
+function drawGD(){
+  const f=frame(gv,[0,1],[0,1],{xt:[0,.25,.5,.75,1],yt:[0,.25,.5,.75,1],xlabel:"Horsepower (scaled 0–1)",ylabel:"MPG (scaled 0–1)"});
+  const g=el("g",{},gv);
+  XS.forEach((x,i)=>el("circle",{cx:f.sx(x),cy:f.sy(YS[i]),r:3,fill:"#8A90A0","fill-opacity":.45},g));
+  const y0=th[0], y1=th[0]+th[1];
+  if(isFinite(y0)&&isFinite(y1)&&Math.abs(y0)<1e6&&Math.abs(y1)<1e6){
+    el("clipPath",{id:"clp"},gv).appendChild(el("rect",{x:f.m.l,y:f.m.t,width:f.W-f.m.l-f.m.r,height:f.H-f.m.t-f.m.b}));
+    el("line",{x1:f.sx(0),y1:f.sy(y0),x2:f.sx(1),y2:f.sy(y1),stroke:"var(--blue)","stroke-width":3.5,"stroke-linecap":"round","clip-path":"url(#clp)"},gv);
+  }
+  const shownCosts=costs.filter(isFinite), maxC=Math.max(.05,...shownCosts.slice(0,1)), total=Math.max(1000,it);
+  const fc=frame(cv,[0,total],[0,Math.min(maxC,1)*1.05],{xt:[0,Math.round(total/2),total],yt:[0,+(Math.min(maxC,1)/2).toFixed(3),+Math.min(maxC,1).toFixed(3)]});
+  const step=Math.max(1,Math.floor(costs.length/300)), pts=[];
+  for(let i=0;i<costs.length;i+=step){const c=costs[i]; if(!isFinite(c)) break; pts.push([fc.sx(i+1),fc.sy(Math.min(c,Math.min(maxC,1)*1.05))]);}
+  if(pts.length) el("path",{d:path(pts),fill:"none",stroke:"var(--blue)","stroke-width":2.5},cv);
+  document.getElementById("it").textContent=it.toLocaleString();
+  const c=costs[costs.length-1];
+  document.getElementById("cost").textContent=c===undefined?"–":(isFinite(c)&&c<1e6?c.toFixed(5):"diverged");
+  document.getElementById("t0").textContent=isFinite(th[0])&&Math.abs(th[0])<1e6?th[0].toFixed(4):"∞";
+  document.getElementById("t1").textContent=isFinite(th[1])&&Math.abs(th[1])<1e6?th[1].toFixed(4):"∞";
+}
+function lr(){return +document.getElementById("lr").value;}
+function stop(){clearInterval(timer);timer=null;document.getElementById("play").textContent="Play";}
+document.getElementById("play").addEventListener("click",()=>{
+  if(timer) return stop();
+  document.getElementById("play").textContent="Pause";
+  timer=setInterval(()=>{for(let k=0;k<50;k++)gdStep(lr()); drawGD(); if(it>=10000||!isFinite(costs[costs.length-1])) stop();},30);
+});
+document.getElementById("step").addEventListener("click",()=>{for(let k=0;k<100;k++)gdStep(lr());drawGD();});
+function resetGD(){stop();th=[0,0];it=0;costs=[];drawGD();}
+document.getElementById("reset").addEventListener("click",resetGD);
+document.getElementById("lr").addEventListener("change",resetGD);
+
+/* ---------- distributions ---------- */
+const FEAT=[["acc","Acceleration (s, 0–60 mph)"],["hp","Horsepower"],["mpg","Miles per gallon"]];
+function skewPandas(a){const n=a.length,m=mean(a),s=std(a);return n/((n-1)*(n-2))*a.reduce((t,v)=>t+((v-m)/s)**3,0);}
+FEAT.forEach(([k,label],i)=>{
+  const a=cars.map(c=>c[k]), lo=Math.min(...a), hi=Math.max(...a), bins=20, bw=(hi-lo)/bins, cnt=Array(bins).fill(0);
+  a.forEach(v=>cnt[Math.min(bins-1,Math.floor((v-lo)/bw))]++);
+  const svg=document.getElementById("h"+i), top=Math.max(...cnt);
+  const draw=()=>{const f=frame(svg,[lo,hi],[0,top*1.1],{xt:[Math.round(lo),Math.round((lo+hi)/2),Math.round(hi)],yt:[0,Math.round(top/2),top]});
+    cnt.forEach((c,j)=>el("rect",{x:f.sx(lo+j*bw)+1,y:f.sy(c),width:Math.max(1,f.sx(lo+bw)-f.sx(lo)-2),height:f.sy(0)-f.sy(c),fill:"var(--ink)","fill-opacity":.8,rx:2},svg));};
+  draw(); new ResizeObserver(draw).observe(svg);
+  const p2=3*(mean(a)-med(a))/std(a);
+  document.getElementById("s"+i).innerHTML=`<span>Pearson 2nd: <b>${p2.toFixed(4)}</b></span><span>pandas skew: <b>${skewPandas(a).toFixed(2)}</b></span>`;
+});
+const r=(()=>{const mx=mean(X),my=mean(Y);let sxy=0,sxx=0,syy=0;X.forEach((x,i)=>{sxy+=(x-mx)*(Y[i]-my);sxx+=(x-mx)**2;syy+=(Y[i]-my)**2;});return sxy/Math.sqrt(sxx*syy);})();
+document.getElementById("corr").textContent=(r<0?"−":"")+Math.abs(r).toFixed(4);
+
+/* ---------- box plot ---------- */
+function q(a,p){const s=[...a].sort((x,y)=>x-y),i=(s.length-1)*p,lo=Math.floor(i),hi=Math.ceil(i);return s[lo]+(s[hi]-s[lo])*(i-lo);}
+const bx=document.getElementById("bx");
+function drawBox(){
+  const f=frame(bx,[0,3],[5,48],{yt:[10,20,30,40],ylabel:"Miles per gallon",xlabel:" "}), bw=(f.sx(1)-f.sx(0))*0.38;
+  [0,1,2].forEach(o=>{
+    const a=cars.filter(c=>c.o===o).map(c=>c.mpg), q1=q(a,.25), q2=q(a,.5), q3=q(a,.75), iqr=q3-q1;
+    const lo=Math.min(...a.filter(v=>v>=q1-1.5*iqr)), hi=Math.max(...a.filter(v=>v<=q3+1.5*iqr)), cx=f.sx(o+.5), col=OCOL[o];
+    el("line",{x1:cx,x2:cx,y1:f.sy(lo),y2:f.sy(hi),stroke:col,"stroke-width":2},bx);
+    [lo,hi].forEach(v=>el("line",{x1:cx-bw/3,x2:cx+bw/3,y1:f.sy(v),y2:f.sy(v),stroke:col,"stroke-width":2},bx));
+    el("rect",{x:cx-bw/2,y:f.sy(q3),width:bw,height:f.sy(q1)-f.sy(q3),fill:col,"fill-opacity":.18,stroke:col,"stroke-width":2,rx:4},bx);
+    el("line",{x1:cx-bw/2,x2:cx+bw/2,y1:f.sy(q2),y2:f.sy(q2),stroke:col,"stroke-width":3.5},bx);
+    a.filter(v=>v<lo||v>hi).forEach(v=>el("circle",{cx,cy:f.sy(v),r:3.5,fill:"none",stroke:col,"stroke-width":1.5},bx));
+    const t=el("text",{x:cx,y:f.H-22,"text-anchor":"middle","font-size":13,"font-weight":600,fill:"#121826"},bx); t.textContent=ORIG[o];
+    const t2=el("text",{x:cx,y:f.H-5,"text-anchor":"middle","font-size":12,fill:"#4B5363"},bx); t2.textContent="median "+q2.toFixed(1);
+  });
+}
+
+/* ---------- init + resize ---------- */
+updatePred(); drawGD(); drawBox();
+new ResizeObserver(()=>{drawScatter();drawGD();drawBox();}).observe(document.body);
+window.LAB={TH,STATS,gdStep:(n,l)=>{for(let k=0;k<n;k++)gdStep(l);return th;},reset:resetGD};
+}
+</script>
+</body>
+</html>
